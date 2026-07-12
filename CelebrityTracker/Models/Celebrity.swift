@@ -6,3 +6,10 @@
 //
 
 import Foundation
+
+
+struct Celebrity: Codable, Identifiable, Equatable{
+    let id: UUID
+    var name: String
+    let account: String
+}
