@@ -5,8 +5,9 @@
 //  Created by Sebastian Hsu on 4/7/2026.
 //
 
-import SwiftUI
 import Combine
+import Foundation
+import SwiftUI
 
 struct FeedPost: Identifiable {
     let id = UUID()
@@ -37,7 +38,7 @@ struct FeedPost: Identifiable {
 
 struct ContentView: View {
     @StateObject private var celebrityStore = CelebrityStore()
-    
+
     var body: some View {
         TabView {
             FeedView().tabItem {
@@ -47,8 +48,8 @@ struct ContentView: View {
             FollowingView().tabItem {
                 Label("Following", systemImage: "person.2.fill")
             }
-            
-            SettingsView().tabItem{
+
+            SettingsView().tabItem {
                 Label("Settings", systemImage: "gearshape.fill")
             }
         }
@@ -86,6 +87,7 @@ struct FeedView: View {
     ]
 
     @State private var selectedPlatform = "All"
+    @EnvironmentObject private var celebrityStore: CelebrityStore
 
     let platforms = ["All", "Instagram", "Facebook"]
 
@@ -95,6 +97,15 @@ struct FeedView: View {
         } else {
             return posts.filter {
                 post in post.platform == selectedPlatform
+            }
+        }
+    }
+
+    var visiblePosts: [FeedPost] {
+        filteredPosts.filter {
+            post in
+            celebrityStore.celebrities.contains {
+                celebrity in celebrity.handle == post.handle
             }
         }
     }
@@ -109,16 +120,27 @@ struct FeedView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
 
-                List {
-                    ForEach(filteredPosts) {
-                        post in
-                        NavigationLink {
-                            FeedDetailView(post: post)
-                        } label: {
-                            FeedRow(post: post)
+                if visiblePosts.isEmpty {
+                    ContentUnavailableView(
+                        "No Updates",
+                        systemImage: "bell.slash",
+                        description: Text(
+                            "Follow celebrities to see their updates here."
+                        )
+                    )
+                } else {
+                    List {
+                        ForEach(visiblePosts) {
+                            post in
+                            NavigationLink {
+                                FeedDetailView(post: post)
+                            } label: {
+                                FeedRow(post: post)
+                            }
                         }
                     }
                 }
+
             }
             .navigationTitle("Feed")
         }
@@ -189,7 +211,7 @@ struct FeedDetailView: View {
     }
 }
 
-struct Celebrity: Identifiable {
+struct Celebrity: Identifiable, Codable {
     let id = UUID()
     let name: String
     let handle: String
@@ -197,46 +219,134 @@ struct Celebrity: Identifiable {
     let initial: String
 }
 
-final class CelebrityStore: ObservableObject{
-    @Published var celebrities = [
-        Celebrity(name: "Taylor Swift", handle: "@taylorswift", platform: "Instagram", initial: "T"),
-        Celebrity(name: "Energy", handle: "@energy", platform: "Facebook", initial: "E"),
-        Celebrity(name: "Tom Hanks", handle: "tomhanks", platform: "Instagram", initial: "T")
-    ]
+enum DuplicateCelebrity: Error {
+    case celebrityAlreadyExists
+}
+
+final class CelebrityStore: ObservableObject {
+
+    private let storageKey = "followedCelebrities"
+
+    @Published var celebrities: [Celebrity] {
+        didSet {
+            save()
+        }
+    }
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: storageKey),
+            let savedCelebrities = try? JSONDecoder().decode(
+                [Celebrity].self,
+                from: data
+            )
+        {
+            celebrities = savedCelebrities
+        } else {
+            celebrities = [
+                Celebrity(
+                    name: "Taylor Swift",
+                    handle: "@taylorswift",
+                    platform: "Instagram",
+                    initial: "T"
+                ),
+                Celebrity(
+                    name: "Energy",
+                    handle: "@energy",
+                    platform: "Facebook",
+                    initial: "E"
+                ),
+                Celebrity(
+                    name: "Tom Hanks",
+                    handle: "@tomhanks",
+                    platform: "Instagram",
+                    initial: "T"
+                ),
+            ]
+        }
+    }
+
+    func addCelebrity(_ celebrity: Celebrity) throws {
+        if celebrities.contains(where: {
+            existingCelebrity in existingCelebrity.handle == celebrity.handle
+        }) {
+            throw DuplicateCelebrity.celebrityAlreadyExists
+        }
+        celebrities.append(celebrity)
+    }
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(celebrities) else {
+            return
+
+        }
+
+        UserDefaults.standard.set(data, forKey: storageKey)
+    }
 }
 
 struct FollowingView: View {
 
     @EnvironmentObject private var celebrityStore: CelebrityStore
-        
 
     @State private var showingAddCelebrity = false
+
+    @State private var searchText = ""
+
+    var filteredCelebrities: [Celebrity] {
+        if searchText.isEmpty {
+            return celebrityStore.celebrities
+        }
+
+        return celebrityStore.celebrities.filter {
+            celebrity in
+            celebrity.name.localizedStandardContains(searchText)
+                || celebrity.handle.localizedStandardContains(searchText)
+        }
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(celebrityStore.celebrities) { celebrity in
-                    HStack(spacing: 12) {
-                        Circle().fill(.purple)
-                            .frame(width: 48, height: 48)
-                            .overlay {
-                                Text(celebrity.initial)
+                ForEach(filteredCelebrities) { celebrity in
+                    NavigationLink {
+                        CelebrityDetailView(celebrity: celebrity)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Circle().fill(.purple)
+                                .frame(width: 48, height: 48)
+                                .overlay {
+                                    Text(celebrity.initial)
+                                        .font(.headline)
+                                        .foregroundStyle(.white)
+                                }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(celebrity.name)
                                     .font(.headline)
-                                    .foregroundStyle(.white)
-                            }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(celebrity.name)
-                                .font(.headline)
-                            Text("\(celebrity.handle) • \(celebrity.platform)")
+                                Text(
+                                    "\(celebrity.handle) • \(celebrity.platform)"
+                                )
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
+                            }
                         }
+                        .padding(.vertical, 4)
                     }
-                    .padding(.vertical, 4)
                 }
-                .onDelete{offsets in celebrityStore.celebrities.remove(atOffsets: offsets)}
+                .onDelete { offsets in
+                    let idsToDelete = offsets.map {
+                        filteredCelebrities[$0].id
+                    }
+
+                    celebrityStore.celebrities.removeAll {
+                        celebrity in idsToDelete.contains(celebrity.id)
+                    }
+                }
             }
             .navigationTitle("Following")
+            .searchable(
+                text: $searchText,
+                prompt: "Search celebrities or handles"
+            )
             .toolbar {
                 Button {
                     showingAddCelebrity = true
@@ -245,9 +355,7 @@ struct FollowingView: View {
                 }
             }
             .sheet(isPresented: $showingAddCelebrity) {
-                AddCelebrityView { newCelebrity in
-                    celebrityStore.celebrities.append(newCelebrity)
-                }
+                AddCelebrityView()
             }
         }
     }
@@ -256,11 +364,13 @@ struct FollowingView: View {
 struct AddCelebrityView: View {
     @Environment(\.dismiss) private var dismiss
 
+    @EnvironmentObject private var celebrityStore: CelebrityStore
+
     @State private var name = ""
     @State private var handle = ""
     @State private var platform = "Instagram"
 
-    let onAdd: (Celebrity) -> Void
+    @State private var showingDuplicateError = false
 
     var body: some View {
         NavigationStack {
@@ -293,29 +403,73 @@ struct AddCelebrityView: View {
                             platform: platform,
                             initial: String(name.prefix(1)).uppercased()
                         )
-                        
-                        onAdd(celebrity)
-                        dismiss()
+
+                        do {
+                            try celebrityStore.addCelebrity(celebrity)
+                            dismiss()
+                        } catch {
+                            showingDuplicateError = true
+                        }
+
                     }
                     .disabled(name.isEmpty || handle.isEmpty)
                 }
             }
         }
+        .alert("Duplicate Celebrity", isPresented: $showingDuplicateError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("This celebrity handle is already in your follwoing list.")
+        }
+    }
+}
+
+struct CelebrityDetailView: View {
+    let celebrity: Celebrity
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Circle()
+                .fill(.purple)
+                .frame(width: 96, height: 96)
+                .overlay {
+                    Text(celebrity.initial)
+                        .font(.largeTitle)
+                        .foregroundStyle(.white)
+                }
+
+            Text(celebrity.name)
+                .font(.title.bold())
+
+            Text(celebrity.handle)
+                .foregroundStyle(.secondary)
+
+            Label(
+                celebrity.platform,
+                systemImage: celebrity.platform == "Instagram"
+                    ? "camera" : "person.2.fill"
+            )
+            .foregroundStyle(celebrity.platform == "Instagram" ? .pink : .blue)
+            Spacer()
+        }
+        .padding()
+        .navigationTitle("Profile")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 struct SettingsView: View {
     @AppStorage("notificationsEnabled")
     private var notificationsEnabled = true
-    
+
     var body: some View {
-        NavigationStack{
-            Form{
-                Section("Notifications"){
+        NavigationStack {
+            Form {
+                Section("Notifications") {
                     Toggle("New post alerts", isOn: $notificationsEnabled)
                 }
-                
-                Section("About"){
+
+                Section("About") {
                     LabeledContent("App", value: "CelebrityTracker")
                     LabeledContent("Version", value: "1.0")
                 }
