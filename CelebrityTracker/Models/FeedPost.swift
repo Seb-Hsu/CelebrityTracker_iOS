@@ -33,3 +33,14 @@ struct FeedPost: Identifiable {
         }
     }
 }
+
+extension FeedPost {
+    init(remote: RemoteFeedPost) {
+        self.celebrity = remote.celebrity
+        self.handle = remote.handle
+        self.platform = remote.source
+        self.message = remote.headline
+        self.initial = String(remote.celebrity.prefix(1)).uppercased()
+        self.date = ISO8601DateFormatter().date(from: remote.publishedAt) ?? .now
+    }
+}

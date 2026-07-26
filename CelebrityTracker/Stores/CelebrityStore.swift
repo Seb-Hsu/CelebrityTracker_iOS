@@ -30,18 +30,21 @@ final class CelebrityStore: ObservableObject {
             celebrities = [
                 Celebrity(
                     name: "Taylor Swift",
+                    nativeName: "Taylor Swift",
                     handle: "@taylorswift",
                     platform: "Instagram",
                     initial: "T"
                 ),
                 Celebrity(
                     name: "Energy",
+                    nativeName: "Energy",
                     handle: "@energy",
                     platform: "Facebook",
                     initial: "E"
                 ),
                 Celebrity(
                     name: "Tom Hanks",
+                    nativeName: "Tom Hanks",
                     handle: "@tomhanks",
                     platform: "Instagram",
                     initial: "T"

@@ -9,32 +9,37 @@ import SwiftUI
 
 struct FeedView: View {
 
-    let posts = [
-        FeedPost(
-            celebrity: "Taylor Swift",
-            handle: "@taylorswift",
-            platform: "Instagram",
-            message: "New music, new memories. Thank you for being here.",
-            initial: "T",
-            date: .now.addingTimeInterval(-7_200)
-        ),
-        FeedPost(
-            celebrity: "Energy",
-            handle: "@energy",
-            platform: "Facebook",
-            message: "New album released!!",
-            initial: "E",
-            date: .now.addingTimeInterval(-3_600)
-        ),
-        FeedPost(
-            celebrity: "Tom Hanks",
-            handle: "@tomhanks",
-            platform: "Instagram",
-            message: "Toy Story 5, here I come",
-            initial: "T",
-            date: .now
-        ),
-    ]
+//    let posts = [
+//        FeedPost(
+//            celebrity: "Taylor Swift",
+//            handle: "@taylorswift",
+//            platform: "Instagram",
+//            message: "New music, new memories. Thank you for being here.",
+//            initial: "T",
+//            date: .now.addingTimeInterval(-7_200)
+//        ),
+//        FeedPost(
+//            celebrity: "Energy",
+//            handle: "@energy",
+//            platform: "Facebook",
+//            message: "New album released!!",
+//            initial: "E",
+//            date: .now.addingTimeInterval(-3_600)
+//        ),
+//        FeedPost(
+//            celebrity: "Tom Hanks",
+//            handle: "@tomhanks",
+//            platform: "Instagram",
+//            message: "Toy Story 5, here I come",
+//            initial: "T",
+//            date: .now
+//        ),
+//    ]
+    @State private var posts: [FeedPost] = []
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+    
+    private let feedService = FeedService()
 
     @State private var selectedPlatform = "All"
     @EnvironmentObject private var celebrityStore: CelebrityStore
@@ -69,8 +74,12 @@ struct FeedView: View {
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
-
-                if visiblePosts.isEmpty {
+                
+                if isLoading {
+                    ProgressView("Loading feed...")
+                } else if let errorMessage {
+                    ContentUnavailableView("Could not load Feed", systemImage: "wifi.slash", description: Text(errorMessage))
+                }else if visiblePosts.isEmpty {
                     ContentUnavailableView(
                         "No Updates",
                         systemImage: "bell.slash",
@@ -93,7 +102,22 @@ struct FeedView: View {
 
             }
             .navigationTitle("Feed")
+            .task {
+                await loadFeed()
+            }
         }
+    }
+    
+    private func loadFeed() async {
+        isLoading = true
+        errorMessage = nil
+        do{
+            let remotePosts = try await feedService.fetchFeed(for: celebrityStore.celebrities)
+            posts = remotePosts.map{FeedPost(remote: $0)}
+        }catch{
+            errorMessage = "Something went wrong. Pull to refresh to try again."
+        }
+        isLoading = false
     }
 }
 
