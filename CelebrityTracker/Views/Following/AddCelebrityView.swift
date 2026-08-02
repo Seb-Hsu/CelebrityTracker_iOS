@@ -14,26 +14,29 @@ struct AddCelebrityView: View {
 
     @State private var name = ""
     @State private var nativeName = ""
-    @State private var handle = ""
-    @State private var platform = "Instagram"
+    //    @State private var handle = ""
+    //    @State private var platform = "Instagram"
 
     @State private var showingDuplicateError = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Celebrity") {
+                Section {
                     TextField("Name", text: $name)
-                    TextField("Native Name", text: $nativeName)
-                    TextField("Handle", text: $handle)
+                    TextField("Native Name (optional)", text: $nativeName)
+                } footer: {
+                    Text(
+                        "Only needed if this celebrity is better known by a name in another script, e.g. Chinese."
+                    )
                 }
 
-                Section("Platform") {
-                    Picker("Platform", selection: $platform) {
-                        Text("Instagram").tag("Instagram")
-                        Text("Facebook").tag("Facebook")
-                    }
-                }
+                //                Section("Platform") {
+                //                    Picker("Platform", selection: $platform) {
+                //                        Text("Instagram").tag("Instagram")
+                //                        Text("Facebook").tag("Facebook")
+                //                    }
+                //                }
             }
             .navigationTitle("Following celebrity")
             .toolbar {
@@ -45,11 +48,18 @@ struct AddCelebrityView: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
+
+                        let generatedHandle = name.lowercased().filter {
+                            $0.isLetter || $0.isNumber
+                        }
+
+                        let resolvedNativeName =
+                            nativeName.isEmpty ? name : nativeName
                         let celebrity = Celebrity(
                             name: name,
-                            nativeName: nativeName,
-                            handle: handle,
-                            platform: platform,
+                            nativeName: resolvedNativeName,
+                            handle: generatedHandle,
+                            //                            platform: platform,
                             initial: String(name.prefix(1)).uppercased()
                         )
 
@@ -61,14 +71,16 @@ struct AddCelebrityView: View {
                         }
 
                     }
-                    .disabled(name.isEmpty || nativeName.isEmpty || handle.isEmpty)
+                    .disabled(
+                        name.isEmpty
+                    )
                 }
             }
         }
         .alert("Duplicate Celebrity", isPresented: $showingDuplicateError) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("This celebrity handle is already in your following list.")
+            Text("You're already following someone with this name")
         }
     }
 }

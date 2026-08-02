@@ -12,6 +12,6 @@ struct Celebrity: Identifiable, Codable {
     let name: String
     let nativeName: String
     let handle: String
-    let platform: String
+    //let platform: String
     let initial: String
 }

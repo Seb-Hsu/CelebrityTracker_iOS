@@ -27,12 +27,12 @@ struct CelebrityDetailView: View {
             Text(celebrity.handle)
                 .foregroundStyle(.secondary)
 
-            Label(
-                celebrity.platform,
-                systemImage: celebrity.platform == "Instagram"
-                    ? "camera" : "person.2.fill"
-            )
-            .foregroundStyle(celebrity.platform == "Instagram" ? .pink : .blue)
+//            Label(
+//                celebrity.platform,
+//                systemImage: celebrity.platform == "Instagram"
+//                    ? "camera" : "person.2.fill"
+//            )
+//            .foregroundStyle(celebrity.platform == "Instagram" ? .pink : .blue)
             Spacer()
         }
         .padding()

@@ -13,7 +13,7 @@ enum FeedServiceError: Error {
 }
 
 final class FeedService {
-    private let baseURL = "http://192.168.0.19:3333"
+    private let baseURL = "https://celebrity-tracker-api.onrender.com"
 
     func fetchFeed(for celebrities: [Celebrity]) async throws
         -> [RemoteFeedPost]

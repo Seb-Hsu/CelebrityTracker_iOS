@@ -9,49 +9,22 @@ import SwiftUI
 
 struct FeedView: View {
 
-//    let posts = [
-//        FeedPost(
-//            celebrity: "Taylor Swift",
-//            handle: "@taylorswift",
-//            platform: "Instagram",
-//            message: "New music, new memories. Thank you for being here.",
-//            initial: "T",
-//            date: .now.addingTimeInterval(-7_200)
-//        ),
-//        FeedPost(
-//            celebrity: "Energy",
-//            handle: "@energy",
-//            platform: "Facebook",
-//            message: "New album released!!",
-//            initial: "E",
-//            date: .now.addingTimeInterval(-3_600)
-//        ),
-//        FeedPost(
-//            celebrity: "Tom Hanks",
-//            handle: "@tomhanks",
-//            platform: "Instagram",
-//            message: "Toy Story 5, here I come",
-//            initial: "T",
-//            date: .now
-//        ),
-//    ]
     @State private var posts: [FeedPost] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
-    
+    @State private var hasLoadedOnce = false
+    @State private var selectedCelebrity = "All"
+
     private let feedService = FeedService()
 
-    @State private var selectedPlatform = "All"
     @EnvironmentObject private var celebrityStore: CelebrityStore
 
-    let platforms = ["All", "Instagram", "Facebook"]
-
     var filteredPosts: [FeedPost] {
-        if selectedPlatform == "All" {
+        if selectedCelebrity == "All" {
             return posts
         } else {
             return posts.filter {
-                post in post.platform == selectedPlatform
+                post in post.celebrity == selectedCelebrity
             }
         }
     }
@@ -68,18 +41,24 @@ struct FeedView: View {
     var body: some View {
         NavigationStack {
             VStack {
-                Picker("Platform", selection: $selectedPlatform) {
-                    ForEach(platforms, id: \.self) { platform in Text(platform)
+                Picker("Celebrity", selection: $selectedCelebrity) {
+                    Text("All").tag("All")
+                    ForEach(celebrityStore.celebrities) { celebrity in
+                        Text(celebrity.name).tag(celebrity.name)
                     }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
-                
-                if isLoading {
+
+                if isLoading && !hasLoadedOnce {
                     ProgressView("Loading feed...")
-                } else if let errorMessage {
-                    ContentUnavailableView("Could not load Feed", systemImage: "wifi.slash", description: Text(errorMessage))
-                }else if visiblePosts.isEmpty {
+                } else if let errorMessage, !hasLoadedOnce {
+                    ContentUnavailableView(
+                        "Could not load Feed",
+                        systemImage: "wifi.slash",
+                        description: Text(errorMessage)
+                    )
+                } else if visiblePosts.isEmpty {
                     ContentUnavailableView(
                         "No Updates",
                         systemImage: "bell.slash",
@@ -98,8 +77,10 @@ struct FeedView: View {
                             }
                         }
                     }
+                    .refreshable {
+                        await loadFeed()
+                    }
                 }
-
             }
             .navigationTitle("Feed")
             .task {
@@ -107,17 +88,21 @@ struct FeedView: View {
             }
         }
     }
-    
+
     private func loadFeed() async {
         isLoading = true
         errorMessage = nil
-        do{
-            let remotePosts = try await feedService.fetchFeed(for: celebrityStore.celebrities)
-            posts = remotePosts.map{FeedPost(remote: $0)}
-        }catch{
+        do {
+            let remotePosts = try await feedService.fetchFeed(
+                for: celebrityStore.celebrities
+            )
+            posts = remotePosts.map { FeedPost(remote: $0) }
+        } catch {
+            //print("Feed fetch failed: \(error)")  //in case something goes wrong
             errorMessage = "Something went wrong. Pull to refresh to try again."
         }
         isLoading = false
+        hasLoadedOnce = true
     }
 }
 
@@ -138,7 +123,7 @@ struct FeedRow: View {
                 Text(post.celebrity)
                     .font(.headline)
                     .foregroundStyle(.secondary)
-                Text("\(post.handle) • \(post.platform)")
+                Text("\(post.handle) • \(post.source)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Text(post.timeAgo)
@@ -169,13 +154,22 @@ struct FeedDetailView: View {
                 VStack(alignment: .leading) {
                     Text(post.celebrity)
                         .font(.headline)
-                    Text("\(post.handle) • \(post.platform)")
+                    Text("\(post.handle) • \(post.source)")
                         .foregroundStyle(.secondary)
                 }
             }
 
             Text(post.message)
                 .font(.title3)
+
+            Text(post.summary)
+                .font(.body)
+                .foregroundStyle(.secondary)
+
+            if let url = URL(string: post.articleURL) {
+                Link("Read full article", destination: url)
+                    .font(.headline)
+            }
 
             Spacer()
         }
